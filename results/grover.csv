@@ -1,0 +1,7 @@
+example,variables,clause_flags,iterations,shots,seed,verified_shots,status,witness
+unique-01,2,2,1,1024,42,1024,SAT,01
+alternating,4,4,1,1024,42,473,SAT,0101
+alternating,4,4,3,1024,42,983,SAT,0101
+multiple,2,1,0,1024,42,756,SAT,11
+multiple,2,1,1,1024,42,0,UNKNOWN,
+unsat,1,2,1,1024,42,0,UNKNOWN,

@@ -1,0 +1,563 @@
+% Standalone source. Build twice with pdflatex or run latexmk -pdf bloch-sat.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,top=25mm,bottom=24mm,headheight=22pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{microtype,booktabs,array,tabularx,mathtools}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,positioning}
+\usepackage{fancyhdr,titlesec}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{142B41}
+\definecolor{teal}{HTML}{006F69}
+\definecolor{sea}{HTML}{DFF2EF}
+\definecolor{rust}{HTML}{AE4626}
+\definecolor{clay}{HTML}{FBEDE3}
+\definecolor{graytext}{HTML}{435B6B}
+\definecolor{hair}{HTML}{BECFD4}
+\definecolor{mist}{HTML}{F0F5F7}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal,
+  pdftitle={Angular bisection on a Bloch qubit},pdfauthor={bolch-sat project},
+  pdfsubject={Phase readout, finite-sample bounds and a proposed SAT oracle}}
+\newcommand{\project}{\href{https://github.com/PolloXDDD/bolch-sat}{PolloXDDD/bolch-sat}}
+\newcommand{\cc}[1]{\texttt{#1}}
+\newcommand{\ket}[1]{\lvert #1\rangle}
+\newcommand{\bra}[1]{\langle #1\rvert}
+\newcommand{\ip}[2]{\langle #1\mid #2\rangle}
+\newcommand{\I}{\mathbb I}
+\newcommand{\degx}{^{\circ}}
+\newcommand{\tagline}[1]{{\color{teal}\sffamily\bfseries\small #1}}
+\newcommand{\capline}[2]{\par\smallskip{\small\color{graytext}\noindent
+ \textsf{\textbf{\color{teal}#1}}\enspace #2\par}\medskip}
+\newcommand{\sub}[1]{\par\vspace{6pt}{\large\sffamily\bfseries\color{ink}#1\par}\nobreak\vspace{1pt}}
+\newcommand{\sheet}[1]{\clearpage\section{#1}}
+\newcommand{\abar}[2]{\par\smallskip\noindent\begingroup\setlength{\fboxsep}{9pt}%
+ \colorbox{mist}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+ \textsf{\bfseries\color{teal}#1}\enspace #2}}\endgroup\par\smallskip}
+\newcommand{\arxiv}[1]{\href{https://arxiv.org/abs/#1}{\mbox{\textsf{arXiv:#1}}}}
+\newenvironment{datatable}[1][1.13]{\par\smallskip\begingroup\small\sffamily
+  \renewcommand{\arraystretch}{#1}\setlength{\tabcolsep}{5pt}\centering\arrayrulecolor{hair}}
+ {\par\endgroup\smallskip}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\bfseries\color{teal} QUANTUM INFORMATION}
+\fancyhead[R]{\sffamily\footnotesize\color{graytext} ANGULAR BISECTION \quad / \quad RESEARCH REPORT}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{hair}\leaders\hrule height .5pt\hfill}}
+\fancyfoot[L]{\sffamily\footnotesize\project\enspace{\color{hair}/}\enspace{\color{graytext}18 December 2026}}
+\fancyfoot[R]{\sffamily\small\bfseries\color{ink}\thepage\enspace{\color{hair}/}\enspace\pageref*{lastpage}}
+\titleformat{\section}{\sffamily\bfseries\color{ink}\fontsize{19}{23}\selectfont}
+  {{\color{teal}\thesection}}{.65em}{}
+\titlespacing*{\section}{0pt}{0pt}{10pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\abovedisplayskip}{7pt}\setlength{\belowdisplayskip}{7pt}
+\setlength{\abovedisplayshortskip}{4pt}\setlength{\belowdisplayshortskip}{5pt}
+\renewcommand{\arraystretch}{1.1}
+\setlength{\emergencystretch}{1.2em}\raggedbottom
+\begin{document}
+\color{ink}
+\pdfbookmark[1]{Overview}{overview}
+{\sffamily\bfseries\fontsize{26}{30}\selectfont Angular bisection on a Bloch qubit\par}
+\vspace{2pt}
+{\large\sffamily\color{graytext}Reconstructing an IBM Quantum experiment and testing a proposed SAT oracle\par}
+\vspace{8pt}
+\tagline{ABSTRACT}
+
+An iterative circuit reads a binary word by asking which half of an equatorial arc contains its phase. We reconstruct two supplied IBM Quantum records and show that a two-qubit Grover-style block transfers the statistics of a single-qubit comparison exactly. For the supplied 17-bit word, the first wrong vote had a conditional probability of \(15.24\%\) under ideal sampling. The probability of recovering the entire word was only \(0.16785\%\). A retrospective likelihood fit recovers 15 of 17 bits using the same counts. With the stronger ability to query a phase gate coherently, a multipass control reaches \(13.45\%\) exact success for this word in the ideal model. These figures refer to different access models. We prove resource bounds for both, identify an obstruction to a clean SAT phase mark on overlapping states, and test a separate reversible CNF circuit.
+
+\sub{Where the recorded trajectory diverged}
+The source assigned the word \cc{10100100101010011} to \(231.5574646\degx\).
+After five correct decisions, the remaining arc was \([225\degx,236.25\degx)\).
+The sixth vote chose its lower half by a margin of 20 out of 4,096 shots.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small]
+  \fill[clay] (0,0) rectangle (7.35,.76);
+  \fill[sea] (7.35,0) rectangle (14.7,.76);
+  \node[rust] at (3.675,.38) {\bfseries 0 \enspace 2,058 votes};
+  \node[teal] at (11.55,.38) {\bfseries 1 \enspace 2,038 votes};
+  \draw[ink,line width=.65pt] (7.35,-.16)--(7.35,1.04);
+  \draw[teal,line width=1.3pt] (8.568,0)--(8.568,1.36);
+  \fill[teal] (8.568,.76) circle (2pt);
+  \node[above right,teal,inner sep=1pt] at (8.568,1.34) {\bfseries Prepared phase};
+  \node[anchor=south east,inner sep=2pt] at (7.27,.99) {Sixth cut};
+  \node[anchor=north west,inner sep=1pt] at (0,-.12) {\(225\degx\)};
+  \node[anchor=north] at (7.35,-.12) {\(230.625\degx\)};
+  \node[anchor=north east,inner sep=1pt] at (14.7,-.12) {\(236.25\degx\)};
+  \draw[rust,line width=.8pt] (0,-.7)--(0,-.86)--(7.35,-.86)--(7.35,-.7);
+  \node[rust,anchor=north] at (3.675,-.9) {Interval retained by the notebook};
+\end{tikzpicture}
+\end{center}
+\capline{Figure 1}{The original voting rule permanently discarded the correct interval. Its next cut was \(227.8125\degx\). A calculation using the true sixth bit would place that cut at \(233.4375\degx\) and test the wrong circuit.}
+
+\sub{Three different inputs}
+\begin{datatable}[1.22]
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}X p{.32\linewidth}@{}}
+\toprule
+\textbf{Input} & \textbf{Operation available} & \textbf{Question answered}\\
+\midrule
+State copies & One freshly prepared equatorial qubit per shot & Which phase label was sent?\\
+Reusable gate & Repeated use of \(P(\phi)\), sometimes its inverse & How much does coherent depth buy?\\
+CNF clauses & Reversible evaluation of a Boolean predicate on basis states & Which measured assignments satisfy the formula?\\
+\bottomrule
+\end{tabularx}
+\end{datatable}
+The phase experiments start with an encoded message. The CNF circuit takes only clauses and an iteration count. The data support a readout study and a bounded search demonstration. They do not establish a linear-time SAT algorithm.
+
+\sheet{What the two-qubit circuit measures}
+Let \(b\) denote the number of message bits, \(D=2^b\), and \(j\in\{0,\ldots,D-1\}\) the integer represented by the message. In the supplied notebook, the source knows \(j\) and prepares
+\[
+ \phi_j=\frac{2\pi(j+1/2)}{D},\qquad
+ \ket{\psi_{\phi_j}}=P(\phi_j)H\ket0
+ =\frac{\ket0+e^{i\phi_j}\ket1}{\sqrt2},
+ \quad P(t)=\operatorname{diag}(1,e^{it}).
+ \tag{1}
+\]
+The Bloch vector is \((\cos\phi_j,\sin\phi_j,0)\). We reserve \(N\) for the input length of a CNF formula. The half-bin shift avoids exact dyadic boundaries. Every shot starts over. The decoder knows \(b\) and uses a preparation interface, without inspecting its numeric gate parameters or enumerating candidate words.
+
+\sub{The comparison}
+At round \(i\), let \(u\) be the integer value of the \(i-1\) previous votes, with \(u=0\) initially. The cut is \(m_i=2\pi(u+1/2)/2^{i-1}\). Write \(\delta=\phi_j-m_i\).
+Just before the controlled gates, the source wire is in the state
+\[
+ H P(\pi/2-m_i)\ket{\psi_{\phi_j}}
+ =\tfrac12\left[(1+i e^{i\delta})\ket0+
+                   (1-i e^{i\delta})\ket1\right]
+ =a\ket0+c\ket1 .
+\]
+Measuring the source directly yields
+\[
+       p_i=\Pr(1\mid m_i,\phi_j)=|c|^2=\frac{1+\sin\delta}{2}. \tag{2}
+\]
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,
+ g/.style={draw=hair,fill=white,minimum height=.66cm,inner sep=4pt,rounded corners=1pt}]
+ \node[anchor=east] at (0,1.05) {Source};
+ \node[anchor=east] at (0,0) {Output};
+ \draw[graytext] (0,1.05)--(12.3,1.05) (0,0)--(12.3,0);
+ \node[g] at (1.3,1.05) {\(P(\phi_j)H\)};
+ \node[g] at (3.75,1.05) {\(H P(\pi/2-m_i)\)};
+ \node[g] at (3.75,0) {\(H\)};
+ \node[g,fill=sea,minimum height=1.78cm,minimum width=2.8cm,align=center]
+   at (7.15,.525) {\(\operatorname{diag}(i,1,1,i)\)\\[3pt]\footnotesize equal-bit phase};
+ \node[g] at (9.96,0) {\(H S^\dagger H\)};
+ \node[g,fill=mist] at (12.15,0) {read};
+ \draw[rust,densely dashed] (5.36,1.65)--(5.36,-.5);
+ \node[rust,anchor=south east,inner sep=1pt] at (5.32,1.6) {\footnotesize Direct readout ends here};
+\end{tikzpicture}
+\end{center}
+\capline{Figure 2}{Both wires start at zero. Blocks are composed in circuit order from left to right. Products within each block act on column vectors from right to left.}
+
+\sub{The Grover-style block transfers a basis label}
+The two controlled phases of \(\pi/2\), separated and followed by \(X\otimes X\), multiply equal bit pairs by \(i\). Conditional on source bit \(z\), the output becomes
+\(D_z\ket{+}\), where \(D_0=\operatorname{diag}(i,1)\) and \(D_1=\operatorname{diag}(1,i)\).
+Direct multiplication gives
+\[
+ H S^\dagger H D_z\ket{+}=e^{i\pi/4}\ket z
+ \quad\Longrightarrow\quad
+ e^{i\pi/4}\big(a\ket{00}+c\ket{11}\big)
+ \tag{3}
+\]
+for the two-wire output. This is a coherent correlation of basis labels. Discarding the source leaves probabilities \((|a|^2,|c|^2)\), exactly as in (2). The block implements a matched-phase two-item operation \cite{long}. An ordinary \(\pi\) mark would leave the two choices indistinguishable on the output wire, since its two conditional marks differ only by a global sign.
+
+\sub{A one-copy check}
+At equal prior odds for phases \(m\pm d\), \(0<d<\pi\), the overlap magnitude is \(|\cos d|\). The optimal one-copy success probability is \((1+\sin d)/2\) by the Helstrom bound \cite{helstrom}. Equation (2) already attains it. An extra output register cannot improve this symmetric binary test on a single copy.
+
+\sheet{Reconstructing all 17 decisions}
+The experimenter supplied the following counts for \cc{ibm\_kingston}, two logical qubits and \(S=4{,}096\) shots per comparison. The notebook retained a separate eight-bit run. The two sets of jobs were not independently retrieved. For each row we reconstructed the actual previous votes, evaluated (2) at the corresponding cut, and compared \(X_i\), the count of ones, with
+\[
+ X_i \mid \mathcal H_{i-1}\sim\operatorname{Binomial}(S,p_i),\qquad
+ z_i=\frac{X_i-S p_i}{\sqrt{S p_i(1-p_i)}}. \tag{4}
+\]
+Here \(\mathcal H_{i-1}\) contains the observed history. Equation (4) is the ideal model with independent shots conditional on the chosen circuit. A tie selects zero.
+
+\begin{datatable}[1.12]
+\setlength{\tabcolsep}{4.3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
+\toprule
+\textbf{Round}&\textbf{Cut (\(\degx\))}&\textbf{Zeros}&\textbf{Ones}&\textbf{Mean ones}&\textbf{Ideal \(p_i\)}&\textbf{Observed}&\(\boldsymbol{z_i}\)&\textbf{Vote}\\
+\midrule
+1 & 180.00000 & 521 & 3575 & 3652.06 & 0.89162 & 0.87280 & $-3.87$ & 1\\
+2 & 270.00000 & 3308 & 788 & 774.70 & 0.18914 & 0.19238 & $+0.53$ & 0\\
+3 & 225.00000 & 1866 & 2230 & 2281.88 & 0.55710 & 0.54443 & $-1.63$ & 1\\
+4 & 247.50000 & 2645 & 1451 & 1485.47 & 0.36266 & 0.35425 & $-1.12$ & 0\\
+5 & 236.25000 & 2205 & 1891 & 1880.46 & 0.45910 & 0.46167 & $+0.33$ & 0\\
+\rowcolor{clay}
+6 & 230.62500 & 2058 & 2038 & 2081.33 & 0.50814 & 0.49756 & $-1.35$ & 0\\
+7 & 227.81250 & 1926 & 2170 & 2181.77 & 0.53266 & 0.52979 & $-0.37$ & 1\\
+8 & 229.21875 & 2007 & 2089 & 2131.57 & 0.52040 & 0.51001 & $-1.33$ & 1\\
+9 & 229.92188 & 2037 & 2059 & 2106.46 & 0.51427 & 0.50269 & $-1.48$ & 1\\
+10 & 230.27344 & 1997 & 2099 & 2093.89 & 0.51120 & 0.51245 & $+0.16$ & 1\\
+11 & 230.44922 & 2021 & 2075 & 2087.61 & 0.50967 & 0.50659 & $-0.39$ & 1\\
+12 & 230.53711 & 2010 & 2086 & 2084.47 & 0.50890 & 0.50928 & $+0.05$ & 1\\
+13 & 230.58105 & 2079 & 2017 & 2082.90 & 0.50852 & 0.49243 & $-2.06$ & 0\\
+14 & 230.55908 & 2005 & 2091 & 2083.68 & 0.50871 & 0.51050 & $+0.23$ & 1\\
+15 & 230.57007 & 1995 & 2101 & 2083.29 & 0.50862 & 0.51294 & $+0.55$ & 1\\
+16 & 230.57556 & 2056 & 2040 & 2083.10 & 0.50857 & 0.49805 & $-1.35$ & 0\\
+17 & 230.57281 & 2030 & 2066 & 2083.19 & 0.50859 & 0.50439 & $-0.54$ & 1\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 1}{The original 17-bit trace. The votes give \cc{10100011111101101}. The target is \cc{10100100101010011}. Eight positions agree. From round seven on, the cuts follow the interval selected by the wrong vote.}
+
+\sub{Two distinct statistical questions}
+At round six, \(\delta=0.9324646\degx\), \(p_6=0.50813693\), and the expected count is \(2{,}081.33\), with standard deviation \(32.00\). The observed 2,038 ones imply \(\widehat p_6=0.49755859\). A 95\% Clopper--Pearson interval is \([0.48213,0.51299]\). The exact two-sided binomial test against (2) gives \(p=0.17897\). The row is compatible with ideal shot noise.
+
+The chance of a wrong vote is a different quantity. Given the correct first five votes, it is \(\Pr(X_6\le 2{,}048)=0.15243766\), including ties. Once this happens, no continuation of the original bisection can return the target label.
+
+Round one shows stronger evidence of model mismatch. The exact two-sided \(p\)-value is \(0.00014665\), or \(0.00249\) after a Bonferroni correction over 17 cuts. This comparison uses the conditional null in (4) and requires no independence between rounds. One recorded trajectory cannot identify which hardware effect caused a discrepancy.
+
+\sheet{How often should a word survive?}
+The likelihood of the observed counts uses the actual cuts in Table 1. To predict exact recovery, use the path on which all previous bits are correct. Write \(m_i^*\) for those cuts, \(p_i^*=[1+\sin(\phi_j-m_i^*)]/2\), and \(d_i\) for the true bit. With \(B_i\sim\operatorname{Binomial}(S,p_i^*)\), the conditional error probability is
+\[
+ e_i=
+ \begin{cases}
+ \Pr(B_i>S/2), & d_i=0,\\
+ \Pr(B_i\le S/2), & d_i=1.
+ \end{cases}
+\]
+By the chain rule, the probabilities of a first failure and of exact recovery are
+\[
+ \Pr(\text{first error at }i)=e_i\prod_{\ell<i}(1-e_\ell),\qquad
+ P_{\mathrm{exact}}(j)=\prod_{i=1}^{b}(1-e_i). \tag{5}
+\]
+No independence assumption about successive votes is needed. Formula (5) gives the sampling law under the stated ideal model.
+
+\begin{center}
+\begin{tikzpicture}[x=.797cm,y=.116cm,font=\sffamily\footnotesize]
+ \foreach \v in {0,5,10,15,20,25}{
+    \draw[hair,thin] (.45,\v)--(17.55,\v);
+    \node[anchor=east,graytext] at (.35,\v) {\v\%};}
+ \foreach \i/\v in {1/0,2/0,3/0,4/0,5/.000007,6/15.24377,7/1.45560,8/24.40016,9/23.85149,10/15.40513,11/9.47562,12/4.86526,13/2.66182,14/1.28957,15/.66654,16/.34553,17/.17166}{
+    \fill[teal] (\i-.32,0) rectangle (\i+.32,\v);
+    \node[below=2pt] at (\i,0) {\i};}
+ \fill[rust] (5.68,0) rectangle (6.32,15.24377);
+ \node[rust,above=2pt] at (6,15.25) {\bfseries 15.24\%};
+ \node[teal,above=1pt] at (8,25) {\bfseries 24.40\%};
+ \node[anchor=west,graytext] at (.45,28.5) {\bfseries First-error probability};
+ \node[graytext,below] at (9,-4) {Comparison index};
+\end{tikzpicture}
+\end{center}
+\capline{Figure 3}{The observed first error is highlighted. The most probable first failure for this label is actually round eight. Bars sum to \(1-P_{\mathrm{exact}}\), including the tiny early tails.}
+
+\begin{datatable}[1.17]
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrl@{}}
+\toprule
+\textbf{Prepared label} & \textbf{Copies} & \textbf{Ideal exact success} & \textbf{Supplied observation}\\
+\midrule
+\cc{1010} & 16,384 & \(>99.9999\%\) & Reported match, no saved counts\\
+\cc{10100101} & 32,768 & \(60.8512\%\) & Match, eight rows saved\\
+\cc{10100100101010011} & 69,632 & \(0.16785\%\) & Miss, 17 rows supplied\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 2}{Predictions are for the specified label in each row. A single success does not measure the underlying success rate.}
+
+\sub{What the final cut asks for}
+The final correct-path cut is \(231.5560913\degx\). The expected count is \(2{,}048.0491\) ones, only \(0.0491\) above a tie, with standard deviation almost 32. Even perfect early decisions would leave that last bit nearly random.
+
+For any label the correct-path bias satisfies \(|p_i^*-1/2|\ge \sin(\pi/D)/2\). Hoeffding's inequality and a union bound give the sufficient per-round budget
+\(S\ge 2\log(b/\epsilon)/\sin^2(\pi/D)\) for failure at most \(\epsilon\). Thus \(O(b4^b\log(b/\epsilon))\) total preparations suffice under this conservative guarantee.
+
+\sheet{Making better use of a fixed sample}
+\sub{Direct and balanced measurements}
+Direct measurement implements (2) with a single wire. A second control balances the two detector outcomes \cite{twirl}. In the simplest readout model let \(a=\Pr(1\mid0)\) and \(d=\Pr(0\mid1)\) be time-independent assignment errors. For a state with ideal probability \(p\), run \(S/2\) shots normally, insert a final \(X\) in the other \(S/2\), and reverse the latter labels in software. Their logical probabilities of one are
+\[
+ p_+=a+(1-a-d)p,\qquad p_-=d+(1-a-d)p .
+\]
+The combined mean is \(1/2+(1-a-d)(p-1/2)\). Thus balancing removes a constant offset and retains finite contrast. The two binomial counts need a convolution when \(p_+\ne p_-\). A faulty \(X\), drift or a change of physical wire can leave residual bias. No extra calibration shots enter the decoder.
+
+\sub{Two fits of the same scalar phase}
+A hard vote ignores its margin. We compare it with a standard likelihood fit to the known one-parameter family in (2). Keep the quadrant \(Q\) chosen by the first two votes. For \(t\in Q\) and \(v_i=\pi/4+(t-m_i)/2\), define
+\[
+ \ell_J(t)=\sum_{i\in J}\left[X_i\log\sin^2v_i+(S-X_i)\log\cos^2v_i\right].
+ \tag{6}
+\]
+The full fit uses all rows. The late fit uses rows \(3,\ldots,b\) after quadrant selection. Each cut is fixed by the recorded past, so the conditional factors have no additional design likelihood. Both fits assume ideal response, even in noisy controls. Neither estimates a general density matrix.
+
+The extrema of the first two sine responses lie on quadrant boundaries. Later cuts are inside \(Q\), so their extrema lie outside its interior. Thus
+\[
+ \ell_J'(t)=\sum_{i\in J}\big[X_i\cot v_i-(S-X_i)\tan v_i\big],\qquad
+ \ell_J''(t)=-\tfrac12\sum_{i\in J}\big[X_i\csc^2v_i+(S-X_i)\sec^2v_i\big]<0.
+\]
+Bisection of the score for \(b+14\) steps locates an interior maximum or approaches an endpoint. We return the nearest grid center. The fits require \(O(b^2)\) real arithmetic operations and \(O(b)\) stored counts. An incorrect quadrant remains a failure mode.
+
+\sub{Why test a late fit?}
+Under a visibility \(V\) with \(p=(1+V\sin\delta)/2\), the expected ideal score contribution at the true phase is \(S(V-1)\tan\delta\). Early cuts near a fringe extremum can therefore dominate a misspecified fit. On a correct path, \(|\delta|\le\pi/4\) from round three onward. Discarding early margins trades information for lower sensitivity to that bias.
+
+\begin{datatable}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllr@{}}
+\toprule
+\textbf{Rule} & \textbf{8-bit output} & \textbf{17-bit output} & \textbf{17-bit grid error}\\
+\midrule
+Majority & \cc{10100101} & \cc{10100011111101101} \quad 8/17& \(-358\) bins\\
+Full fit & \cc{10100100} & \cc{10100100001001110} \quad 12/17 & \(-261\) bins\\
+Late fit & \cc{10100101} & \cc{10100100001110011} \quad 15/17 & \(-224\) bins\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 3}{Retrospective processing of the supplied counts. The late fit was explored after inspecting these records. It corrects bit six but still misses bits nine and twelve. No alternative circuit was run on the original device.}
+
+\sheet{Readout comparisons at equal shot count}
+Each 17-bit trial uses 17 adaptive rounds, 4,096 preparations per round and 69,632 measurements. The balanced pair shares a job with 2,048 shots per circuit. The alternative estimators reuse the identical transcript within each trial. A simulated trial draws binomial counts from a response model and recomputes the next cut from the new vote.
+
+\sub{An offline noise control}
+We used Qiskit Runtime's \cc{FakeKingston} snapshot dated 15 April 2026. We fixed physical output wire 0 and, where needed, source wire 1. With transpiler seed 42 and optimization level 1, the compiled notebook circuit used four CZ gates per shot and depth 33. Direct measurement used zero CZ gates and depth 6--7. The inverted arm had depth 7--8.
+
+Aer density matrices provided the gate response. We then applied the snapshot's directional assignment probabilities \(a=0.00292969\), \(d=0.01611328\) once, without a second readout channel. We evaluated the two extrema of each response \(A+B\sin\delta\) and checked the resulting curve against 37 additional circuit evaluations per arm to absolute tolerance \(10^{-10}\). The full coefficients are in \cc{results/kingston-model.json}. This is a fixed-layout sensitivity study. The original execution's physical layout, drift and noise channel are unknown.
+
+\begin{datatable}[1.15]
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\textbf{Response model} & \textbf{Miss at cut 6} & \textbf{Exact 8-bit word} & \textbf{Exact 17-bit word}\\
+\midrule
+Ideal, all three circuits & 15.2438\% & 60.8512\% & 0.16785\%\\
+Snapshot, notebook & 45.7647\% & 38.7047\% & 0.00747\%\\
+Snapshot, direct & 43.7909\% & 40.6051\% & 0.00972\%\\
+Snapshot, balanced & 15.8018\% & 60.0503\% & 0.16425\%\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 4}{Exact majority-vote calculations for the two supplied labels. The round-six column assumes five correct bits in the 17-bit run.}
+
+\sub{Do the improvements transfer to other words?}
+We used fresh random draws to evaluate the procedures after exploration. Each row below covers one million uniformly sampled 17-bit labels with replacement. Identical target arrays were used across models, with separate random streams for measurements. The 8-bit evaluation used 200,000 trials per model. Intervals are marginal 95\% Wilson intervals for simulated exact success and do not cover model uncertainty.
+
+\begin{datatable}[1.12]
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Inference} & \textbf{Hits per million} & \textbf{95\% interval} & \textbf{Mean error}\\
+\midrule
+Ideal & Majority & 1,901 & \(0.1818{-}0.1988\%\) & \(0.486\degx\)\\
+Ideal & Full fit & 4,969 & \(0.4833{-}0.5109\%\) & \(0.177\degx\)\\
+Notebook & Majority & 672 & \(0.0623{-}0.0725\%\) & \(0.892\degx\)\\
+Direct & Majority & 730 & \(0.0679{-}0.0785\%\) & \(0.854\degx\)\\
+Balanced & Majority & 1,846 & \(0.1764{-}0.1932\%\) & \(0.495\degx\)\\
+Balanced & Full fit & 3,054 & \(0.2948{-}0.3164\%\) & \(0.381\degx\)\\
+Balanced & Late fit & 4,532 & \(0.4402{-}0.4666\%\) & \(0.197\degx\)\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 5}{Mean error is absolute circular distance between grid centers. The last five rows use the offline model. A late fit on the biased notebook response alone gave only 31 hits per million. Balancing matters. All combinations appear in \cc{results/monte-carlo.csv}.}
+
+\sheet{Limits with independent copies}
+Assume the label reaches the decoder only through \(T\) copies of (1). A known rotation, a fresh ancilla or a change of measurement basis cannot increase trace distance. Conditioning on a successful filter can help on accepted trials, but any success probability must include rejected trials. Two complementary bounds apply even to collective measurements.
+
+\sub{A necessary budget for every label}
+Adjacent states have inner-product magnitude \(\cos(\pi/D)\). Their \(T\)-copy overlap is its \(T\)-th power. With equal prior probabilities, the Helstrom success probability \cite{helstrom} is
+\[
+ P_{\rm pair}^{*}(T)=
+ \frac{1+\sqrt{1-\cos^{2T}(\pi/D)}}{2}. \tag{7}
+\]
+A word decoder with error at most \(\epsilon<1/2\) on every label would also identify either member of an adjacent pair with at least that success. Map the first label to itself and every other answer to the second label. For \(b\ge 2\), this requires
+\[
+ T\;\ge\;\frac{\log[4\epsilon(1-\epsilon)]}{2\log\cos(\pi/D)}
+       =\Omega(4^b) \quad\text{for fixed }\epsilon. \tag{8}
+\]
+For \(b=17\), 69,632 copies give only \(50.3162\%\) success even when the two candidates are known. A 95\% worst-case guarantee needs at least \(2{,}890{,}809{,}370\) copies. This is a lower bound. Sufficiency would require a separate analysis.
+
+\sub{A bound on the mean over all messages}
+For a uniform source, let \(W\sim\operatorname{Binomial}(T,1/2)\) and \(q_r=\Pr(W\equiv r\pmod D)\). We specialize the cyclic pure-state discrimination problem \cite{eldar}. Group the tensor product by Hamming weight modulo \(D\). Absorb the known half-bin offset into normalized mutually orthogonal vectors \(v_r\), omitting zero weights. The joint input is
+\[
+  \ket{\Psi_j}=\sum_{r=0}^{D-1}\sqrt{q_r}\,e^{2\pi i rj/D}\ket{v_r}.
+\]
+For any decoding measurement \(\{E_j\}\), use the triangle inequality in the direct sum of the outcome spaces and \(\sum_j E_j=\I\). This yields
+\[
+ \begin{aligned}
+  \sqrt{D\overline P_{\rm exact}}
+    &=\left(\sum_j\|\sqrt{E_j}\ket{\Psi_j}\|^2\right)^{1/2}\\
+    &\le \sum_r\sqrt{q_r}\left(\sum_j\bra{v_r}E_j\ket{v_r}\right)^{1/2}
+     =\sum_r\sqrt{q_r}.
+ \end{aligned} \tag{9}
+\]
+An adaptive decoder using at most \(T\) copies implements a measurement on these copies, with unused copies discarded. The same inequality applies.
+
+\abar{Numerical consequence}{For \(T=69{,}632\) and \(D=131{,}072\), (9) bounds the uniform mean by \(0.5046414\%\). The observed 15/17 bit agreement is a Hamming score for one record. It is compatible with a very small probability of exact recovery.}
+
+The bound is evaluated by a sum over \(T+1\) possible Hamming weights. This is an offline analysis cost. Neither feedback nor the two scalar fits use this sum.
+
+\sheet{When a phase gate can be reused}
+A fixed unitary preserves inner products. Applying it to a supplied qubit and a clean ancilla cannot magnify the separation of the two possible inputs. Coherent multipass metrology \cite{higgins} makes a stronger assumption. The source supplies a reusable signal operation \(U_\phi=P(\phi)\). We count each call, including inverse calls when available.
+
+\sub{Two circuits for the same harmonic}
+Ramsey interrogation prepares \(\ket+\), uses \(U_\phi\) exactly \(k\) times, compensates the known cut with \(P(\pi/2-km)\), then applies \(H\) and measures. The probability is
+\[
+                   p_k=\frac{1+\sin(k\delta)}2,\qquad \delta=\phi-m. \tag{10}
+\]
+A second circuit uses amplitude amplification \cite{brassard}. Define
+\(A=H P(\pi/2-m)U_\phi H\), \(S_z=\I-2\ket z\bra z\) and
+\(Q=-A S_0 A^\dagger S_1\). Write \(v=\pi/4+\delta/2\). Up to a global phase,
+\(A\ket0=\cos v\ket0-i\sin v\ket1\). In the basis \((\ket0,-i\ket1)\) the product of reflections rotates by \(2v\). Thus \(Q^rA\ket0\) gives
+\[
+ \Pr(1)=\sin^2((2r+1)v)=
+ \frac{1+(-1)^r\sin((2r+1)\delta)}2. \tag{11}
+\]
+Swap the labels for odd \(r\). Equation (10) follows for \(k=2r+1\) at cost \(r+1\) forward and \(r\) inverse calls. The slope increases by \(k\) at the cut. Counting one powered phase as one call would hide precisely this cost.
+
+\begin{center}
+\begin{tikzpicture}[x=3.35cm,y=1.12cm,font=\sffamily\footnotesize]
+  \fill[sea] (-.5,-1.1) rectangle (.5,1.1);
+  \draw[hair] (-2,0)--(2,0) (0,-1.15)--(0,1.15);
+  \foreach \v in {-1,0,1} {\node[anchor=east,graytext] at (-2.08,\v) {\(\v\)};}
+  \foreach \x in {-2,-1,0,1,2}{
+    \draw[graytext] (\x,.065)--(\x,-.065);
+    \node[below,graytext] at (\x,-1.11) {\(\x\)};}
+  \draw[teal,line width=1.3pt,samples=161,domain=-2:2,smooth] plot (\x,{sin(90*\x)});
+  \draw[rust,line width=1.0pt,samples=251,domain=-2:2,smooth] plot (\x,{sin(360*\x)});
+  \node[teal,anchor=west] at (-2,1.36) {\bfseries Single pass};
+  \node[rust,anchor=east] at (2,1.36) {\bfseries Four passes};
+  \node[graytext] at (0,-1.79) {Offset \(\delta\) in units of \(\pi/2\)};
+\end{tikzpicture}
+\end{center}
+\capline{Figure 4}{The vertical coordinate is \(2p_k-1\). Four passes preserve the correct sign near zero, inside the shaded interval. Farther out, a positive offset can give a negative signal.}
+
+\sub{Protecting the sign of the comparison}
+The correct interval at round \(i\) has half-width \(h_i=\pi/2^{i-1}\). To preserve the sign throughout its interior, \(k h_i\le\pi\) suffices. A larger \(k\) introduces a reversed fringe in the interval. Even at equality, the response vanishes near its edges. A second schedule limits \(k h_i\) to \(\pi/2\) from round two onward. Both schedules assume the preceding votes are correct when interpreting the sign.
+
+\sheet{Coherent depth and a finite query budget}
+Set \(B=4{,}096\) signal calls at every cut. The Ramsey schedule uses \(k_i=\min(B,2^{i-1})\). The guarded schedule uses \(k_i=\min(B,2^{\max(0,i-2)})\). Each takes \(B/k_i\) shots. The reflection schedule sets \(g_i=\min(B/2,2^{\max(0,i-2)})\) and, when \(g_i>1\), takes \(B/(2g_i)\) shots at each odd power \(g_i-1,g_i+1\). Otherwise it takes \(B\) single-pass shots. Every schedule uses majority voting with ties to zero.
+
+\begin{datatable}[1.15]
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\textbf{Schedule} & \textbf{Shots} & \textbf{Peak \(k\)} & \textbf{Fixed label} & \textbf{Uniform} & \textbf{Mean error}\\
+\midrule
+Single pass & 69,632 & 1 & 0.16785\% & 0.1944\% & \(0.485\degx\)\\
+Ramsey & 8,195 & 4,096 & 13.45461\% & 8.1283\% & \(1.795\degx\)\\
+Guarded & 12,290 & 4,096 & 6.33781\% & 8.5816\% & \(0.059\degx\)\\
+Reflections & 12,294 & 2,049 & 2.36285\% & 4.3584\% & \(0.061\degx\)\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 6}{Each 17-round ideal trial uses 69,632 signal calls, including 28,669 inverse calls for reflections. Fixed-label success follows (5) with the appropriate shot counts. Uniform success and circular error use one million new trials per schedule. This comparison holds calls fixed. Coherence time, gate counts, shots and state access differ.}
+
+At round six the Ramsey schedule uses 128 shots with \(k=32\), giving a conditional error of \(1.30\times 10^{-9}\) for this label. At round 17 only one shot remains in that round's budget, and its success is \(54.90\%\). More exact hits can coexist with greater mean error when early errors displace an estimate by a large arc.
+
+\sub{Sensitivity to phase noise}
+As a separate stress test, multiply contrast by \(\eta^k\) in (10), with all other controls ideal. For \(\eta=0.999\), the uniform success estimates in Table 6 order are \(0.1874\%\), \(0.7850\%\), \(1.3203\%\) and \(1.2924\%\). This is a phenomenological model. IBM can implement \(P(\phi)\) as a virtual frame change. Its repetition in a calibration circuit does not establish access to an unknown physical signal at the same price.
+
+\sub{Why coherent reuse still costs exponentially many calls}
+Let \(z=e^{i\phi}\). Starting from a phase-independent input, every forward query \(\operatorname{diag}(1,z)\) increases the degree of state amplitudes by at most one \cite{beals}. A requested inverse can be replaced by \(XU_\phi X\) up to a global phase for a classically selected call. Defer the measurements of that implementation, recording all branches. After at most \(T\) calls the joint state belongs to the span of \(T+1\) phase-independent coefficient vectors in \(\sum_{k=0}^{T}z^k v_k\). This model charges for every power, with no free coherent selection between opposite query directions.
+
+If \(\Pi\) projects onto this span, each final density operator before discarding work registers satisfies \(\rho_j\preceq\Pi\). For a uniform prior and any measurement,
+\[
+ \overline P_{\rm exact}=D^{-1}\sum_j\operatorname{Tr}(E_j\rho_j)
+ \le D^{-1}\operatorname{Tr}\Pi\le (T+1)/D. \tag{12}
+\]
+Constant average success therefore requires \(\Omega(2^b)\) phase calls. The fixed experimental budget gives an upper bound of \(53.1258\%\) for 17-bit labels in this model.
+
+\sheet{Testing the proposed SAT oracle}
+Let \(N\) now denote the length in bits of the explicit CNF input, \(n\) the number of variables, \(m\) the number of clauses, and \(L\) the literal occurrences. There are \(2^n\) possible assignments. Linear time in the requested sense means \(O(N)\) total work, including any input processing, state preparation, gates, repetitions, readout and classical verification.
+
+\sub{An exact mark on angular labels}
+Consider the proposal to label each assignment \(x\) by (1) with \(b=n\) and apply the usual phase mark directly to those states. For fixed \(F\), a clean implementation would require a unitary with
+\[
+ U_F\ket{\psi_x}\ket0=(-1)^{F(x)}\ket{\psi_x}\ket0
+ \quad\text{for every }x. \tag{13}
+\]
+Here \(\psi_x\) abbreviates the equatorial codeword for \(x\). If \(n\ge2\) and \(F\) is nonconstant, at least one adjacent pair \(x,y\) along the circle has different truth values. Its overlap has magnitude \(\cos(\pi/2^n)>0\). Unitarity would imply
+\[
+ \ip{\psi_x}{\psi_y}=(-1)^{F(x)+F(y)}\ip{\psi_x}{\psi_y}
+                   =-\ip{\psi_x}{\psi_y},
+\]
+a contradiction. A deterministic flag assigning orthogonal outputs to those codewords also contradicts inner-product preservation. This argument applies to clean marking on these inputs, even if one appends clean ancillas. Additional orthogonal address registers change the premise.
+
+\sub{An angle for a formula is a different object}
+There is a genuine two-dimensional geometry in standard Grover search \cite{grover,boyer}. When \(0<M<2^n\) assignments satisfy \(F\), write \(\ket B,\ket G\) for the normalized uniform sums over the bad and good basis states. Up to global phase the state after \(r\) steps is
+\[
+ \cos((2r+1)\theta)\ket B+\sin((2r+1)\theta)\ket G,\qquad
+ \sin^2\theta=M/2^n. \tag{14}
+\]
+Its Bloch coordinates in that basis depend only on \(M,n,r\). For example,
+\((\neg x_1)\land(x_1\lor x_2)\) and \((\neg x_2)\land(x_1\lor x_2)\) both have \(M=1\).
+Their respective witnesses are \cc{01} and \cc{10}. The angle is identical at every iteration. The information distinguishing the two answers is in the basis itself. Compressing just the coordinates loses it.
+
+\sub{What a decision about a half would require}
+Given a prefix \(p\), the left-branch question is whether any extension of \(p0\) satisfies \(F\). Substituting the prefix leaves a residual satisfiability problem. An oracle that evaluates \(F(x)\) on one full address has a different specification. With a promise of a witness and a perfect extension test, \(n\) decisions suffice to identify a witness. The cost of implementing these decisions is precisely what a linear bound would have to cover. A separate check for existence is needed without the promise.
+
+\abar{Scope}{The contradictions above exclude specific encodings. They do not prove a general lower bound for SAT, settle \(\mathrm{P}\) versus \(\mathrm{NP}\), or rule out all quantum algorithms on explicit formulas.}
+
+\sheet{CNF control and end-to-end costs}
+The repository supplies a bounded implementation of textbook Grover search. It accepts DIMACS clauses directly. The program never computes \(M\) or a satisfying assignment before building the circuit. It uses \(n\) data qubits and \(m\) clause flags. The limit of eight variables and eight clauses keeps the local experiment small.
+
+\sub{Correctness of the reversible evaluation}
+For each ordinary clause, initialize its flag to one. Temporarily invert the wires of the positive literals. A multi-controlled \(X\) now flips the flag precisely when all literals are false. Restore the inverted wires. Empty clauses leave zero flags, tautologies produce one, and repeated literals use one control. Apply a minus sign to the joint all-ones flag state, then invert the computation. For zero clauses, the empty conjunction contributes a global minus sign. Linearity gives
+\[
+   \ket{x}\ket{0^m}\longmapsto (-1)^{F(x)}\ket{x}\ket{0^m}.
+\]
+These addresses are mutually orthogonal. A measurement samples a candidate. Checking its clauses proves SAT if it passes. If every sampled candidate fails, the reported status is \cc{UNKNOWN}. This is a one-sided search experiment.
+
+\begin{datatable}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
+\toprule
+\textbf{Example} & \textbf{Logical qubits} & \textbf{Steps} & \textbf{Verified / 1,024} & \textbf{Output}\\
+\midrule
+\cc{unique-01} & 4 & 1 & 1,024 & \cc{01}\\
+\cc{alternating} & 8 & 1 & 473 & \cc{0101}\\
+\cc{alternating} & 8 & 3 & 983 & \cc{0101}\\
+\cc{multiple} & 3 & 0 & 756 & \cc{11}\\
+\cc{multiple} & 3 & 1 & 0 & \cc{UNKNOWN}\\
+\cc{unsat} & 3 & 1 & 0 & \cc{UNKNOWN}\\
+\bottomrule
+\end{tabular*}
+\end{datatable}
+\capline{Table 7}{Ideal Qiskit sampling, seed 42. With three solutions out of four, (14) gives zero success after one step. Failure to find a witness is consistent with both a satisfiable and an unsatisfiable formula.}
+
+\sub{Accounting for the work}
+Input parsing scans the explicit representation. Initialization uses \(n\) Hadamards per shot. Let \(C(k)\) be the cost of synthesizing an \(X\) with \(k\) controls under a specified gate set, and let \(\ell_j\) count distinct literals in ordinary clause \(j\). A logical iteration costs, before routing,
+\[
+ O\!\left(n+m+L+2\sum_j C(\ell_j)
+       +C(\max(0,m-1))+C(n-1)\right).
+\]
+This counts both computations of the flags, their phase mark and the diffuser. For \(s\) shots with \(r\) steps the oracle is used \(sr\) times. Reading the samples costs \(O(sn)\) bits and checking each distinct measured candidate takes a clause scan. Routing, compilation and error correction can add cost.
+
+Even with \(M\) known, the usual sparse-solution search uses order \(\sqrt{2^n/M}\) queries for constant success \cite{boyer,zalka}. For example, a family of \(n\) unit clauses fixing distinct variables has a unique witness and explicit length \(O(n\log n)\). The unstructured rotation in (14) still requires order \(2^{n/2}\) iterations for constant single-shot success. That cost is specific to this search strategy. These results give no general linear-time solver.
+
+\sheet{Reproducibility and interpretation}
+\sub{Preparation and precision}
+The encoder in (1) reads a known \(b\)-bit message and specifies its center using \(b+1\) fractional bits of a turn. One ideal phase rotation stands for an operation with a programmed continuous parameter. A finite gate set needs a precision-dependent synthesis cost. Even a constant systematic angular offset can exceed half a bin as \(b\) grows. The implementation caps test words at 24 bits and uses double-precision angles. No asymptotic claim relies on fixed-precision floating point.
+
+For state copies, charge each of the \(bS\) preparations, readouts and comparisons. Processing raw shots takes \(O(bS)\) single-bit observations. The host uses \(b\) feedback rounds and stores aggregate counts. Using \(b\)-bit prefixes, repeated conversions to cut angles can themselves require \(O(b^2)\) bit operations. For coherent interrogation, charge all signal calls in Table 6, together with the known rotations, reflections, resets and measurements. If a source costs \(C_{\rm prep}\) per preparation or \(C_U\) per phase call, these costs are multiplied by the corresponding counts. No procedure for producing a witness phase from an arbitrary CNF is assumed.
+
+\sub{Reproducing the calculations}
+The repository at \project\ includes the two raw count tables, derived CSV files, circuit builders and tests. The reference environment uses Python 3.12, Qiskit 2.6.3, IBM Runtime 0.52.1, Aer 0.18.4, NumPy 2.5.5 and SciPy 1.18.1. From the repository root, install \cc{requirements-dev.txt} and run the following commands in order.
+\begin{datatable}[1.14]
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Command} & \textbf{What it checks or regenerates}\\
+\midrule
+\cc{python run.py replay} & Observed cuts and both fits for the 17-bit record\\
+\cc{python -m scripts.kingston} & Local density-matrix coefficients for Table 4\\
+\cc{python -m scripts.study} & Records, CNF controls and sampled trials, seed 20261218\\
+\cc{python -m scripts.coherence\_study} & Fixed and uniform phase controls, seed 120971\\
+\cc{python -m pytest -q} & Circuit identities, budgets, records and Runtime local mode\\
+\bottomrule
+\end{tabularx}
+\end{datatable}
+New hardware tests require an IBM Quantum account. All new numerical results here were computed offline. The supplied records are the only hardware observations. Software and device versions can change the compiled circuits and noise response.
+
+\begingroup
+\renewcommand{\refname}{References}
+\titleformat{\section}{\sffamily\bfseries\large\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\small
+\raggedright
+\begin{thebibliography}{10}
+\setlength{\itemsep}{1.3pt}\setlength{\parskip}{0pt}
+\bibitem{long} G. L. Long. \emph{Grover Algorithm with zero theoretical failure rate}. \arxiv{quant-ph/0106071}.
+\bibitem{twirl} E. van den Berg, Z. K. Minev and K. Temme. \emph{Model-free readout-error mitigation for quantum expectation values}. \arxiv{2012.09738}.
+\bibitem{helstrom} S. M. Barnett and S. Croke. \emph{Quantum state discrimination}, Eq.\ (12). \arxiv{0810.1970}.
+\bibitem{eldar} Y. C. Eldar and G. D. Forney, Jr. \emph{On Quantum Detection and the Square-Root Measurement}. \arxiv{quant-ph/0005132}.
+\bibitem{higgins} B. L. Higgins et al. \emph{Entanglement-free Heisenberg-limited phase estimation}. \arxiv{0709.2996}.
+\bibitem{brassard} G. Brassard, P. H{\o}yer, M. Mosca and A. Tapp. \emph{Quantum Amplitude Amplification and Estimation}. \arxiv{quant-ph/0005055}.
+\bibitem{beals} R. Beals et al. \emph{Quantum Lower Bounds by Polynomials}. \arxiv{quant-ph/9802049}.
+\bibitem{grover} L. K. Grover. \emph{A fast quantum mechanical algorithm for database search}. \arxiv{quant-ph/9605043}.
+\bibitem{boyer} M. Boyer, G. Brassard, P. H{\o}yer and A. Tapp. \emph{Tight bounds on quantum searching}. \arxiv{quant-ph/9605034}.
+\bibitem{zalka} C. Zalka. \emph{Grover's quantum searching algorithm is optimal}. \arxiv{quant-ph/9711070}.
+\end{thebibliography}
+\endgroup
+\label{lastpage}
+\end{document}

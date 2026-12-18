@@ -1,0 +1,60 @@
+{
+  "source": "FakeKingston + Aer gate noise + directional assignment errors, offline",
+  "snapshot": "2026-04-15T09:15:15+02:00",
+  "measured_physical_qubit": 0,
+  "prob_meas1_prep0": 0.0029296875,
+  "prob_meas0_prep1": 0.01611328125,
+  "transpiler_seed": 42,
+  "optimization_level": 1,
+  "variants": {
+    "notebook": {
+      "layout": [
+        1,
+        0
+      ],
+      "offset": 0.49305199751595,
+      "scale": 0.48550083774428,
+      "depth_range": [
+        33,
+        33
+      ],
+      "cz_per_shot": [
+        4
+      ],
+      "number_of_checks": 37,
+      "max_allowed_absolute_error": 1e-10
+    },
+    "direct": {
+      "layout": [
+        0
+      ],
+      "offset": 0.49336734869617,
+      "scale": 0.49008093366545,
+      "depth_range": [
+        6,
+        7
+      ],
+      "cz_per_shot": [
+        0
+      ],
+      "number_of_checks": 37,
+      "max_allowed_absolute_error": 1e-10
+    },
+    "flipped": {
+      "layout": [
+        0
+      ],
+      "offset": 0.49340818670906,
+      "scale": -0.48988401154899,
+      "depth_range": [
+        7,
+        8
+      ],
+      "cz_per_shot": [
+        0
+      ],
+      "number_of_checks": 37,
+      "max_allowed_absolute_error": 1e-10
+    }
+  }
+}

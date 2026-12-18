@@ -1,0 +1,4 @@
+c (NOT x1) AND (x1 OR x2)
+p cnf 2 2
+-1 0
+1 2 0
